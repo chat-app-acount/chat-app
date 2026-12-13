@@ -72,6 +72,20 @@ input,textarea{font:inherit;color:inherit}
 .room .last{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .room.unread .last{color:var(--ink);font-weight:700}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none}
+.room-list{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.room:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.room .meta{display:grid;gap:2px}
+.room .kind{flex:none;font-size:10px;font-weight:700;line-height:1.5;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:0 6px}
+.room .pin-mark{flex:none;display:inline-flex;color:var(--accent)}
+.room.unread .time{color:var(--accent);font-weight:700}
+.room .subline{display:flex;align-items:center;gap:6px;min-width:0}
+.room .last{flex:1;min-width:0}
+.room .last.draft{color:var(--accent)}
+.room .last.typing{color:var(--accent);font-weight:700}
+.mention-badge{flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}
+.room-search button{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
+.room-search button:hover{background:var(--hover);color:var(--ink)}
+.empty .btn{margin-top:14px}
 .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;flex:none;position:relative}
 .avatar.sm{width:34px;height:34px;font-size:14px}
 .avatar .on{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--panel)}
@@ -308,7 +322,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, limitToLast, serverTimestamp, arrayUnion, arrayRemove, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = '4.0 (2026-11-28)';
+const VERSION = '4.1 (2026-12-13)';
 const firebaseConfig = {
   apiKey: "AIzaSyDq8dDcnA2JHC3Xi7seXFIkidwmHoI7Ihg",
   authDomain: "chat-app-44d95.firebaseapp.com",
@@ -373,7 +387,12 @@ const fmtTime = t => { const v = ms(t); return v ? new Date(v).toLocaleTimeStrin
 const fmtList = t => {
   const v = ms(t); if (!v) return '';
   const d = new Date(v), n = new Date();
-  return d.toDateString() === n.toDateString() ? fmtTime(t) : d.toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'});
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / 86400000);
+  if (diff === 0) return fmtTime(t);
+  if (diff === 1) return '昨日';
+  if (diff > 1 && diff < 7) return d.toLocaleDateString('ja-JP',{weekday:'short'});
+  return d.toLocaleDateString('ja-JP', d.getFullYear() === n.getFullYear() ? {month:'numeric',day:'numeric'} : {year:'numeric',month:'numeric',day:'numeric'});
 };
 const COLORS = ['#7c6af7','#f472b6','#34d399','#fb923c','#60a5fa','#a78bfa','#f59e0b','#10b981','#ef4444','#06b6d4'];
 const colorOf = uid => users[uid]?.color || COLORS[[...String(uid)].reduce((a,c)=>(a*31+c.charCodeAt(0))%COLORS.length,0)];
@@ -459,6 +478,14 @@ const roomTitle = r => isDm(r) ? nameOf(otherUid(r)) : (r.name || 'ルーム');
 const roomRef = r => doc(db, r.col, r.id);
 const msgCol = r => collection(db, r.col, r.id, 'messages');
 const saveRead = () => { try{ localStorage.setItem('cs_read', JSON.stringify(readMap)); }catch(e){} };
+let draftMap = {}; try { draftMap = JSON.parse(localStorage.getItem('cs_drafts') || '{}'); } catch(e){}
+const draftKey = id => (me?.uid || 'guest') + ':' + id;
+const draftOf = id => String(draftMap[draftKey(id)] || '');
+const setDraft = (id, text) => {
+  const value = String(text || ''), key = draftKey(id);
+  if (value.trim()) draftMap[key] = value; else delete draftMap[key];
+  try{ localStorage.setItem('cs_drafts', JSON.stringify(draftMap)); }catch(e){}
+};
 
 /* ---------- theme ---------- */
 const THEMES = ['auto','light','dark'];
@@ -574,7 +601,9 @@ function startApp(){
         h('div',{class:'filters',id:'filters'}),
         h('div',{class:'side-tools'},
           h('div',{class:'side-tools-head'},h('strong',{},'会話一覧'),h('span',{id:'roomCount'},'0件')),
-          h('label',{class:'room-search'},ico('search',17),h('input',{id:'roomSearch',type:'search',placeholder:'ルーム名・メッセージを検索',value:roomSearch,oninput:e=>{roomSearch=e.target.value;renderRooms();}})),
+          h('div',{class:'room-search'},ico('search',17),
+            h('input',{id:'roomSearch',type:'search',placeholder:'ルーム・相手・メッセージを検索',value:roomSearch,'aria-label':'会話を検索',oninput:e=>{roomSearch=e.target.value;const c=$('#roomSearchClear');if(c)c.hidden=!roomSearch;renderRooms();},onkeydown:e=>{if(e.key==='Escape'&&roomSearch){e.preventDefault();roomSearch='';e.target.value='';const c=$('#roomSearchClear');if(c)c.hidden=true;renderRooms();}}}),
+            h('button',{id:'roomSearchClear',type:'button',hidden:!roomSearch,'aria-label':'検索をクリア',onclick:()=>{roomSearch='';const i=$('#roomSearch');if(i){i.value='';i.focus();}const c=$('#roomSearchClear');if(c)c.hidden=true;renderRooms();}},ico('x',15))),
           h('div',{class:'room-tool-row'},
             h('button',{id:'unreadToggle',type:'button',class:unreadOnly?'on':'',onclick:()=>{unreadOnly=!unreadOnly;renderRooms();}},ico('bell',14),'未読のみ'),
             h('span',{class:'hint'},'最近の会話が上に表示されます')
@@ -592,6 +621,7 @@ function startApp(){
   window.addEventListener('focus', onVisible);
   window.addEventListener('pagehide', () => { if (me) { updateDoc(doc(db,'users',me.uid),{online:false}).catch(()=>{}); publishDmActivity('offline',cur); savePrivateUsage(); } if (call) updateDoc(roomRef(call.r),{callState:'ended'}).catch(()=>{}); if (gcall) deleteDoc(doc(gcall.callRef,'peers',me.uid)).catch(()=>{}); });
   document.addEventListener('click', e => { const p = $('#stamps'); if (p && !p.contains(e.target) && !e.target.closest('#stampBtn')) p.classList.remove('show'); });
+  if (!window.__csSearchKey){ window.__csSearchKey = true; document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ const i = $('#roomSearch'); if (i){ e.preventDefault(); document.body.classList.remove('in-chat'); i.focus(); i.select(); } } }); }
   autoNotify();
   navigator.serviceWorker?.addEventListener('message', e => {
     if (e.data && e.data.type === 'NOTIFICATION_CLICK'){ try{ const id = new URL(e.data.url, location.origin).searchParams.get('room'); if (id && rooms[id]) openRoom(id); }catch(_){} }
@@ -1128,24 +1158,61 @@ function renderRooms(){
   const list = $('#roomList'); if (!list) return;
   const isUnread = r => !!(r.id !== cur && r.lastUid && r.lastUid !== me.uid && ms(r.lastMsgTs) > (readMap[r.id] || 0));
   const q = roomSearch.trim().toLocaleLowerCase();
+  const memberNames = r => (r.members || []).map(u => nameOf(u)).join(' ');
   const arr = Object.values(rooms)
     .filter(r => listFilter==='all' || (listFilter==='dm') === isDm(r))
     .filter(r => !unreadOnly || isUnread(r))
-    .filter(r => !q || [roomTitle(r),r.lastMsg,r.desc,r.id].some(v=>String(v||'').toLocaleLowerCase().includes(q)))
+    .filter(r => !q || [roomTitle(r),r.lastMsg,r.desc,r.id,memberNames(r),draftOf(r.id)].some(v=>String(v||'').toLocaleLowerCase().includes(q)))
     .sort(roomSorter());
-  $('#roomCount').textContent = arr.length+'件';
+  const count = $('#roomCount'); if (count) count.textContent = arr.length+'件';
   $('#unreadToggle')?.classList.toggle('on',unreadOnly);
   list.replaceChildren();
-  if (!arr.length){ list.append(h('div',{class:'empty'},q?'検索に一致する会話がありません。':unreadOnly?'未読の会話はありません。':'ここにはまだ何もありません。',h('br'),'「新しく探す」から友だちやルームを追加できます。')); return; }
+  if (!arr.length){
+    list.append(h('div',{class:'empty'},
+      q?'検索に一致する会話がありません。':unreadOnly?'未読の会話はありません。':'ここにはまだ何もありません。',
+      h('br'),
+      q?'検索語を変えるか、クリアしてみてください。':'友だちやルームを追加して、会話を始めましょう。',
+      h('br'),
+      h('button',{type:'button',class:'btn',onclick:discoverModal},'新しく探す')));
+    return;
+  }
+  const pinned = prefs.pinned || [];
+  if (arr.some(r => Object.entries(r.typing || {}).some(([u,t]) => u !== me.uid && Date.now() - ms(t) < 4000)) && !window.__csTypingTimer){
+    window.__csTypingTimer = setTimeout(() => { window.__csTypingTimer = null; renderRooms(); }, 4200);
+  }
   for (const r of arr){
-    const title = roomTitle(r), other = isDm(r) ? otherUid(r) : null;
+    const title = roomTitle(r), dm = isDm(r), other = dm ? otherUid(r) : null;
     const unread = isUnread(r);
-    list.append(h('button',{class:'room'+(r.id===cur?' active':'')+(unread?' unread':''),onclick:()=>openRoom(r.id)},
-      avatar(other || r.createdBy || r.id, title, false, false),
+    const mentioned = unread && (r.lastMentions || []).includes(me.uid);
+    const isPinned = pinned.includes(r.id);
+    const typing = Object.entries(r.typing || {})
+      .filter(([u,t]) => u !== me.uid && Date.now() - ms(t) < 4000)
+      .map(([u]) => nameOf(u));
+    const draft = draftOf(r.id).trim();
+    let preview = r.lastMsg || (dm ? 'メッセージを送ってみましょう' : (r.desc || 'ルームID: '+r.id));
+    if (r.lastMsg && r.lastUid === me.uid) preview = '自分：' + preview;
+    else if (r.lastMsg && !dm && r.lastUid) preview = nameOf(r.lastUid) + '：' + preview;
+    const lastText = typing.length ? typing.join('、') + 'が入力中…' : draft ? '下書き：' + draft.replace(/\s+/g,' ') : preview;
+    const kind = dm ? 'DM' : 'ルーム・' + (r.members || []).length + '人';
+    const label = [title, kind, isPinned ? '固定中' : '', unread ? '未読' : '', mentioned ? 'あなた宛のメンション' : '', lastText].filter(Boolean).join('、');
+    list.append(h('button',{
+        type:'button',
+        class:'room'+(r.id===cur?' active':'')+(unread?' unread':''),
+        title:label,
+        'aria-label':label,
+        'aria-current':r.id===cur ? 'true' : 'false',
+        onclick:()=>openRoom(r.id)
+      },
+      avatar(other || r.createdBy || r.id, title, false, dm && other ? isOnline(other) : false),
       h('div',{class:'meta'},
-        h('div',{class:'top'}, h('div',{class:'name'},title), h('div',{class:'time'},fmtList(r.lastMsgTs))),
-        h('div',{class:'last'}, r.lastMsg || (isDm(r) ? 'メッセージを送ってみましょう' : (r.desc || 'ルームID: '+r.id)))),
-      unread ? h('span',{class:'dot','aria-label':'未読'}) : null));
+        h('div',{class:'top'},
+          isPinned ? h('span',{class:'pin-mark','aria-hidden':'true'},ico('pin',13)) : null,
+          h('div',{class:'name'},title),
+          h('span',{class:'kind'},kind),
+          h('div',{class:'time'},fmtList(r.lastMsgTs))),
+        h('div',{class:'subline'},
+          h('div',{class:'last'+(typing.length?' typing':draft?' draft':'')},lastText),
+          mentioned ? h('span',{class:'mention-badge','aria-hidden':'true'},'@') : unread ? h('span',{class:'dot','aria-hidden':'true'}) : null))));
   }
 }
 
@@ -1470,7 +1537,9 @@ function searchModal(){
 
 /* ---------- composer ---------- */
 function composer(){
+  const draftRoom = cur;
   const ta = h('textarea',{id:'msgInput',rows:'1',placeholder:(rooms[cur]?.postAdminOnly && !isSiteAdmin()) ? '管理者だけが書き込めます' : 'メッセージを入力','aria-label':'メッセージ'});
+  ta.value = draftOf(draftRoom);
   const sendBtn = h('button',{class:'icon-btn send','aria-label':'送信',disabled:true}, ico('send'));
   const panel = h('div',{class:'stamps',id:'stamps'});
   const cats = Object.keys(STAMPS); let active = cats[0];
@@ -1488,7 +1557,7 @@ function composer(){
     const pos = ta.selectionStart, start = pos - key.length - 1;
     ta.value = ta.value.slice(0, start) + '@' + c.name + ' ' + ta.value.slice(pos);
     const np = start + c.name.length + 2; ta.setSelectionRange(np, np);
-    sug.hidden = true; sugFirst = null; fit(); ta.focus();
+    sug.hidden = true; sugFirst = null; setDraft(draftRoom, ta.value); fit(); ta.focus();
   };
   const updateSug = () => {
     const r = rooms[cur];
@@ -1517,8 +1586,9 @@ function composer(){
   const gameBtn = h('button',{class:'icon-btn','aria-label':'ミニゲーム',onclick:gameModal}, ico('game',24));
   const schedBtn = h('button',{class:'icon-btn','aria-label':'時間指定メッセージ',onclick:scheduleModal}, ico('clock',24));
   const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight,140) + 'px'; sendBtn.disabled = !ta.value.trim(); };
-  const submit = () => { const t = ta.value; if (!t.trim()) return; ta.value = ''; fit(); doSend('text', t); if (!isMobile) ta.focus(); };
-  ta.addEventListener('input', () => { fit(); sendTyping(); updateSug(); });
+  const submit = () => { const t = ta.value; if (!t.trim()) return; ta.value = ''; setDraft(draftRoom, ''); fit(); renderRooms(); doSend('text', t); if (!isMobile) ta.focus(); };
+  ta.addEventListener('input', () => { setDraft(draftRoom, ta.value); fit(); sendTyping(); updateSug(); });
+  ta.addEventListener('blur', () => renderRooms());
   ta.addEventListener('click', updateSug);
   ta.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing && !sug.hidden && sugFirst){ e.preventDefault(); pickMention(sugFirst.c, sugFirst.key); return; }
     if (e.key === 'Escape') sug.hidden = true;
@@ -1527,6 +1597,7 @@ function composer(){
   sendBtn.addEventListener('click', submit);
   const rb = h('div',{class:'replybar',id:'replyBar',hidden:true});
   const isGroupRoom = rooms[cur] && !isDm(rooms[cur]);
+  requestAnimationFrame(fit);
   return h('div',{class:'composer'}, panel, sug, rb, h('div',{class:'crow'}, stampBtn, imgBtn, appsBtn, fileIn, ta, sendBtn));
 }
 async function doSend(kind, text){
@@ -1541,7 +1612,7 @@ async function doSend(kind, text){
     await addDoc(msgCol(r), data);
     pushRelay(r, kind==='stamp' ? 'スタンプ '+text : text);
     updateDoc(roomRef(r), {lastMsg: kind==='stamp' ? 'スタンプ '+text : text.slice(0,80), lastMsgTs:serverTimestamp(), lastUid:me.uid, lastMentions:mentions, ['typing.'+me.uid]:null}).catch(()=>{});
-  } catch(e){ console.error(e); toast('送信できませんでした'); }
+  } catch(e){ console.error(e); if (kind === 'text') { setDraft(r.id, text); renderRooms(); } toast(kind === 'text' ? '送信できませんでした。下書きに戻しました' : '送信できませんでした'); }
 }
 
 function pollModal(){
