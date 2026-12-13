@@ -86,6 +86,15 @@ input,textarea{font:inherit;color:inherit}
 .room-search button{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
 .room-search button:hover{background:var(--hover);color:var(--ink)}
 .empty .btn{margin-top:14px}
+.room-wrap{position:relative}
+.room-wrap .room{padding-right:44px}
+.room-pin{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sub);opacity:.55}
+.room-pin:hover{background:var(--hover);color:var(--ink);opacity:1}
+.room-pin.on{color:var(--accent);opacity:1}
+.room-pin:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;opacity:1}
+.to-bottom{position:absolute;right:16px;bottom:92px;z-index:6;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:0 6px 20px rgba(0,0,0,.16);font-size:13px;font-weight:700}
+.to-bottom:hover{background:var(--hover)}
+.to-bottom .n{min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px}
 .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;flex:none;position:relative}
 .avatar.sm{width:34px;height:34px;font-size:14px}
 .avatar .on{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--panel)}
@@ -322,7 +331,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, limitToLast, serverTimestamp, arrayUnion, arrayRemove, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const VERSION = '4.1 (2026-12-13)';
+const VERSION = '4.2 (2026-12-13)';
 const firebaseConfig = {
   apiKey: "AIzaSyDq8dDcnA2JHC3Xi7seXFIkidwmHoI7Ihg",
   authDomain: "chat-app-44d95.firebaseapp.com",
@@ -378,7 +387,9 @@ const IC = {
   videooff:'<path d="M16 16v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.7 0H14a2 2 0 0 1 2 2v3.3l1 1L22 8v8M2 2l20 20"/>',
   download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
-  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  chevdown:'<path d="m6 9 6 6 6-6"/>'
 };
 const ico = (n, s=20) => h('span', {class:'ico', html:`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`});
 const logoMark = (n=32) => h('span',{class:'ico logo',html:`<svg width="${n}" height="${n}" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="224" fill="#0e7a6d"/><rect x="240" y="270" width="544" height="420" rx="120" fill="#fff"/><path d="M320 660v130l130-110z" fill="#fff"/><circle cx="392" cy="480" r="36" fill="#0e7a6d"/><circle cx="512" cy="480" r="36" fill="#0e7a6d"/><circle cx="632" cy="480" r="36" fill="#0e7a6d"/></svg>`});
@@ -590,7 +601,7 @@ function startApp(){
           h('button',{class:'icon-btn',id:'themeBtn','aria-label':'テーマを切り替え',onclick:cycleTheme}, ico(themeIcon())),
           h('button',{class:'icon-btn','aria-label':'メニュー',onclick:e=>popup(e.currentTarget,[
             {icon:'user',label:'プロフィールを編集',run:profileModal},
-            {icon:'clock',label:'アクティビティ共有・利用時間',run:activitySettingsModal},
+            {icon:'clock',label:'オンライン共有・利用時間',run:activitySettingsModal},
             {icon:'bell',label:'通知をオンにする',run:()=>setupPush(true)},
             {icon:'bell',label:'通知の状態を確認',run:notifyDiag},
             {icon:'belloff',label:isQuiet() ? '静かモードをオフにする' : '静かモードをオンにする（音を鳴らさない）',run:toggleQuiet},
@@ -606,7 +617,7 @@ function startApp(){
             h('button',{id:'roomSearchClear',type:'button',hidden:!roomSearch,'aria-label':'検索をクリア',onclick:()=>{roomSearch='';const i=$('#roomSearch');if(i){i.value='';i.focus();}const c=$('#roomSearchClear');if(c)c.hidden=true;renderRooms();}},ico('x',15))),
           h('div',{class:'room-tool-row'},
             h('button',{id:'unreadToggle',type:'button',class:unreadOnly?'on':'',onclick:()=>{unreadOnly=!unreadOnly;renderRooms();}},ico('bell',14),'未読のみ'),
-            h('span',{class:'hint'},'最近の会話が上に表示されます')
+            h('button',{id:'readAllBtn',type:'button',onclick:markAllRead},ico('check',14),'すべて既読')
           )
         ),
         h('div',{class:'room-list',id:'roomList'}),
@@ -634,7 +645,7 @@ function teardown_listeners(){ unsubMsgs?.(); unsubUsers?.(); unsubCols.forEach(
 const welcome = () => h('div',{class:'welcome'}, h('div',{}, h('div',{style:'font-size:20px;font-weight:700;color:var(--ink);margin-bottom:6px'},'ようこそ、'+myName()+'さん'), h('div',{},'左の一覧からルームを選ぶか、新しく作ってみましょう。')));
 function onVisible(){
   if (!me) return;
-  if (document.hidden) { publishDmActivity('away',cur); return; }
+  if (document.hidden) { publishDmActivity('offline',cur); return; }
   updateDoc(doc(db,'users',me.uid),{online:true,lastSeen:serverTimestamp()}).catch(()=>{});
   publishDmActivity('online',cur);
   flushRead();
@@ -1044,15 +1055,8 @@ function drawModal(){
 
 
 /* ---------- DM activity sharing ---------- */
-const activityTypes = ['presence','devices','activities','lastSeen'];
 const activityRef = (r, type, uid=me.uid) => doc(db,'dms',r.id,type,uid);
-const activityOptions = () => ({
-  status: prefs.activityStatus !== false,
-  device: prefs.activityDevice !== false,
-  label: prefs.activityLabel !== false,
-  lastSeen: prefs.activityLastSeen !== false
-});
-function currentActivityDevice(){ return isMobile ? 'mobile' : 'pc'; }
+const activityOptions = () => ({ status: prefs.activityStatus !== false });
 function savePrivateUsage(){
   try {
     const key='cs_private_usage_v1', old=JSON.parse(localStorage.getItem(key)||'{}');
@@ -1076,17 +1080,12 @@ function durationText(msValue){
 }
 async function publishDmActivity(statusOverride, onlyRoomId=null){
   if (!me || !Object.keys(rooms).length) return;
-  const opts=activityOptions(), nowStatus=statusOverride || (document.hidden?'away':'online');
+  const opts=activityOptions();
+  const nowStatus = statusOverride === 'online' || (!statusOverride && !document.hidden) ? 'online' : 'offline';
   const targets=Object.values(rooms).filter(r=>isDm(r) && (r.members||[]).includes(me.uid) && (onlyRoomId === '*' || r.id===onlyRoomId));
-  await Promise.all(targets.map(async r=>{
-    const jobs=[];
-    jobs.push(setDoc(activityRef(r,'presence'),{status:nowStatus,share:opts.status,updatedAt:serverTimestamp()},{merge:true}));
-    jobs.push(setDoc(activityRef(r,'devices'),{device:currentActivityDevice(),share:opts.device,updatedAt:serverTimestamp()},{merge:true}));
-    const autoLabel = document.hidden ? '離席中' : (document.hasFocus() ? (cur===r.id ? 'DMを利用中' : 'ChatSpaceを利用中') : 'バックグラウンド');
-    jobs.push(setDoc(activityRef(r,'activities'),{label:autoLabel,share:opts.label,updatedAt:serverTimestamp()},{merge:true}));
-    jobs.push(setDoc(activityRef(r,'lastSeen'),{at:serverTimestamp(),share:opts.lastSeen},{merge:true}));
-    await Promise.all(jobs).catch(e=>console.warn('activity publish',e));
-  }));
+  await Promise.all(targets.map(r =>
+    setDoc(activityRef(r,'presence'),{status:nowStatus,share:opts.status,updatedAt:serverTimestamp()},{merge:true})
+      .catch(e=>console.warn('activity publish',e))));
 }
 function stopDmActivityWatch(){
   dmActivityUnsubs.forEach(fn=>fn()); dmActivityUnsubs=[]; dmActivity={};
@@ -1095,13 +1094,11 @@ function watchDmActivity(r){
   stopDmActivityWatch();
   if (!r || !isDm(r)) return;
   const peer=otherUid(r);
-  for (const type of activityTypes){
-    const unsub=onSnapshot(activityRef(r,type,peer),sn=>{
-      dmActivity[type]=sn.exists()?sn.data():null;
-      renderHeader();
-    },()=>{ dmActivity[type]=null; renderHeader(); });
-    dmActivityUnsubs.push(unsub);
-  }
+  const unsub=onSnapshot(activityRef(r,'presence',peer),sn=>{
+    dmActivity.presence=sn.exists()?sn.data():null;
+    renderHeader();
+  },()=>{ dmActivity.presence=null; renderHeader(); });
+  dmActivityUnsubs.push(unsub);
 }
 function activitySettingsModal(){
   const draft={...prefs};
@@ -1111,49 +1108,51 @@ function activitySettingsModal(){
     sw.onclick=()=>{ const next=sw.classList.toggle('on'); sw.setAttribute('aria-pressed',String(next)); draft[key]=next; };
     return h('div',{class:'activity-setting'},h('div',{},h('b',{},title),h('small',{},desc)),sw);
   };
-  const info=h('div',{class:'activity-intro'},'共有先はDM相手だけです。自動検出するのはオンライン状態・端末種別・ChatSpace内の利用状態のみです。他のWebサイトやアプリの内容は取得しません。利用時間はこの端末のブラウザ内だけに保存されます。');
+  const info=h('div',{class:'activity-intro'},'共有先はDM相手だけです。表示するのはオンラインかどうかだけです。端末種別、利用中の画面、最終オンライン時刻は共有しません。利用時間はこの端末のブラウザ内だけに保存されます。');
   const body=h('div',{class:'activity-panel'},
     info,
-    makeSwitch('オンライン状態','オンライン・離席・オフラインを自動検出して表示','activityStatus',opts.status),
-    makeSwitch('使用端末','PCかスマートフォンかを自動判定して表示','activityDevice',opts.device),
-    makeSwitch('活動内容','ChatSpace内の利用状況を自動判定して表示（他アプリは検出しません）','activityLabel',opts.label),
-    h('div',{class:'activity-private'},'自動表示：DMを利用中／ChatSpaceを利用中／離席中'),
-    makeSwitch('最終オンライン','最後にアクセスした時刻を表示','activityLastSeen',opts.lastSeen),
+    makeSwitch('オンライン状態','オンライン／オフラインだけを表示','activityStatus',opts.status),
     h('div',{class:'activity-private'},h('b',{},'自分だけの利用時間'),h('div',{style:'font-size:20px;font-weight:700;margin-top:4px'},durationText(privateUsageToday())),h('small',{},'今日このブラウザでChatSpaceを開いていた時間。ほかの人には共有されません。')),
     h('button',{class:'btn',onclick:async()=>{
       prefs={...prefs,...draft};
       try {
-        await setDoc(prefsRef(),{
-          activityStatus:prefs.activityStatus!==false,
-          activityDevice:prefs.activityDevice!==false,
-          activityLabel:prefs.activityLabel!==false,
-          activityLastSeen:prefs.activityLastSeen!==false
-        },{merge:true});
-        await publishDmActivity(document.hidden?'away':'online','*');
+        await setDoc(prefsRef(),{ activityStatus:prefs.activityStatus!==false },{merge:true});
+        await publishDmActivity(document.hidden?'offline':'online','*');
         close(); toast('共有設定を保存しました');
       } catch(e){ console.error(e); toast('設定を保存できませんでした'); }
     }},'設定を保存する')
   );
-  const close=modal('アクティビティ共有',body);
+  const close=modal('オンライン共有',body);
 }
-function dmActivitySummary(){
-  const parts=[];
+function dmOnline(r){
   const p=dmActivity.presence;
-  if(p?.share===true){
-    const labels={online:'オンライン',away:'離席中',busy:'取り込み中',offline:'オフライン'};
-    const stale=p.updatedAt && Date.now()-ms(p.updatedAt)>150000;
-    parts.push(stale && p.status==='online' ? '離席中' : (labels[p.status]||'状態不明'));
-  }
-  const d=dmActivity.devices;
-  if(d?.share===true) parts.push(d.device==='mobile'?'スマホ':d.device==='pc'?'PC':'端末不明');
-  const a=dmActivity.activities;
-  if(a?.share===true && a.label) parts.push(a.label);
-  const l=dmActivity.lastSeen;
-  if(l?.share===true && l.at) parts.push('最終 '+fmtList(l.at));
-  return parts.join(' ・ ');
+  if (p?.share===false) return false;
+  const other=otherUid(r);
+  if (other && isOnline(other)) return true;
+  return !!(p?.share===true && p.status==='online' && !(p.updatedAt && Date.now()-ms(p.updatedAt)>150000));
+}
+function dmActivitySummary(r){
+  if (dmActivity.presence?.share===false) return 'オンライン状態は非共有';
+  return dmOnline(r) ? 'オンライン' : 'オフライン';
 }
 
 /* ---------- room list ---------- */
+function markAllRead(){
+  const now = Date.now();
+  let changed = 0;
+  for (const r of Object.values(rooms)){
+    if (r.id !== cur && r.lastUid && r.lastUid !== me.uid && ms(r.lastMsgTs) > (readMap[r.id] || 0)) changed++;
+    readMap[r.id] = now;
+  }
+  saveRead(); drawFilters(); renderRooms();
+  toast(changed ? 'すべての会話を既読にしました' : '未読の会話はありません');
+}
+function togglePinRoom(r){
+  const pin = prefs.pinned || [];
+  const on = pin.includes(r.id);
+  setPrefs({pinned: on ? pin.filter(x => x !== r.id) : [...pin, r.id]});
+  toast(on ? '固定を解除しました' : '会話を固定しました');
+}
 function renderRooms(){
   const list = $('#roomList'); if (!list) return;
   const isUnread = r => !!(r.id !== cur && r.lastUid && r.lastUid !== me.uid && ms(r.lastMsgTs) > (readMap[r.id] || 0));
@@ -1195,7 +1194,8 @@ function renderRooms(){
     const lastText = typing.length ? typing.join('、') + 'が入力中…' : draft ? '下書き：' + draft.replace(/\s+/g,' ') : preview;
     const kind = dm ? 'DM' : 'ルーム・' + (r.members || []).length + '人';
     const label = [title, kind, isPinned ? '固定中' : '', unread ? '未読' : '', mentioned ? 'あなた宛のメンション' : '', lastText].filter(Boolean).join('、');
-    list.append(h('button',{
+    list.append(h('div',{class:'room-wrap'},
+      h('button',{
         type:'button',
         class:'room'+(r.id===cur?' active':'')+(unread?' unread':''),
         title:label,
@@ -1206,13 +1206,20 @@ function renderRooms(){
       avatar(other || r.createdBy || r.id, title, false, dm && other ? isOnline(other) : false),
       h('div',{class:'meta'},
         h('div',{class:'top'},
-          isPinned ? h('span',{class:'pin-mark','aria-hidden':'true'},ico('pin',13)) : null,
           h('div',{class:'name'},title),
           h('span',{class:'kind'},kind),
           h('div',{class:'time'},fmtList(r.lastMsgTs))),
         h('div',{class:'subline'},
           h('div',{class:'last'+(typing.length?' typing':draft?' draft':'')},lastText),
-          mentioned ? h('span',{class:'mention-badge','aria-hidden':'true'},'@') : unread ? h('span',{class:'dot','aria-hidden':'true'}) : null))));
+          mentioned ? h('span',{class:'mention-badge','aria-hidden':'true'},'@') : unread ? h('span',{class:'dot','aria-hidden':'true'}) : null))),
+      h('button',{
+        type:'button',
+        class:'room-pin'+(isPinned?' on':''),
+        title:isPinned ? '固定を解除' : '会話を固定',
+        'aria-label':title+(isPinned?'の固定を解除':'を固定'),
+        'aria-pressed':String(isPinned),
+        onclick:e=>{ e.stopPropagation(); togglePinRoom(r); }
+      }, ico('pin',16))));
   }
 }
 
@@ -1220,7 +1227,7 @@ function renderRooms(){
 function openRoom(id){
   if (!rooms[id]) return;
   if (cur === id){ document.body.classList.add('in-chat'); return; }
-  if (cur && rooms[cur] && isDm(rooms[cur])) publishDmActivity('away',cur);
+  if (cur && rooms[cur] && isDm(rooms[cur])) publishDmActivity('offline',cur);
   unsubMsgs?.(); pendingRead.clear(); replyTo = null;
   cur = id; readMap[id] = Date.now(); saveRead();
   document.body.classList.add('in-chat');
@@ -1229,15 +1236,16 @@ function openRoom(id){
     h('div',{id:'pinBar'}),
     h('div',{id:'memoBar'}),
     h('div',{class:'msgs',id:'msgs'}),
+    h('button',{type:'button',class:'to-bottom',id:'toBottom',hidden:true,'aria-label':'最新のメッセージへ移動',onclick:()=>{ const box=$('#msgs'); if(box) box.scrollTo({top:box.scrollHeight,behavior:'smooth'}); }},ico('chevdown',16),'最新へ'),
     h('div',{class:'hint',id:'chatEmpty',hidden:true},'まだメッセージはありません。最初の一言を送ってみましょう。'),
     composer());
   renderHeader(); renderRooms();
   document.body.classList.toggle('hide-read', hidingRead()); drawMemoBar(id);
   subscribeMessages(id);
-  if (isDm(rooms[id])) { watchDmActivity(rooms[id]); publishDmActivity(document.hidden?'away':'online',id); } else stopDmActivityWatch();
+  if (isDm(rooms[id])) { watchDmActivity(rooms[id]); publishDmActivity(document.hidden?'offline':'online',id); } else stopDmActivityWatch();
 }
 function closeRoom(){
-  if (cur && rooms[cur] && isDm(rooms[cur])) publishDmActivity('away',cur);
+  if (cur && rooms[cur] && isDm(rooms[cur])) publishDmActivity('offline',cur);
   unsubMsgs?.(); unsubMsgs = null; stopDmActivityWatch(); cur = null; pendingRead.clear(); replyTo = null;
   document.body.classList.remove('in-chat');
   $('#main')?.replaceChildren(welcome());
@@ -1249,11 +1257,11 @@ function renderHeader(){
   const typing = Object.entries(r.typing || {}).filter(([u,t]) => u !== me.uid && Date.now() - ms(t) < 4000).map(([u]) => nameOf(u));
   let sub, cls = 's';
   if (typing.length){ sub = typing.join('、') + 'が入力中…'; cls += ' typing'; clearTimeout(typingTimer); typingTimer = setTimeout(renderHeader, 4200); }
-  else if (isDm(r)) sub = dmActivitySummary() || 'アクティビティ非共有';
+  else if (isDm(r)) sub = dmActivitySummary(r);
   else sub = (r.members||[]).length + '人のメンバー' + (r.desc ? '・' + r.desc : '');
   head.replaceChildren(
     h('button',{class:'icon-btn back','aria-label':'一覧に戻る',onclick:()=>document.body.classList.remove('in-chat')}, ico('back')),
-    avatar(other || r.createdBy || r.id, roomTitle(r), true, !!(dmActivity.presence?.share && dmActivity.presence.status === 'online')),
+    avatar(other || r.createdBy || r.id, roomTitle(r), true, isDm(r) && dmOnline(r)),
     h('div',{class:'titles'}, h('div',{class:'t'},roomTitle(r)), h('div',{class:cls},sub)),
     h('button',{class:'icon-btn','aria-label':'通話',onclick:e => popup(e.currentTarget,[{icon:'phone',label:'音声通話',run:() => isDm(r) ? startCall(false) : groupCallAction(false)},{icon:'video',label:'ビデオ通話',run:() => isDm(r) ? startCall(true) : groupCallAction(true)}])}, ico('phone')),
     h('button',{class:'icon-btn','aria-label':'ルームのメニュー',onclick:e=>roomMenu(e.currentTarget)}, ico('more')));
@@ -1362,7 +1370,17 @@ async function leaveRoom(r){
 function subscribeMessages(id){
   const r0 = rooms[id];
   const els = curEls = new Map(); msgCache = new Map();
-  let first = true;
+  let first = true, newBelow = 0;
+  const updateToBottom = () => {
+    const box = $('#msgs'), btn = $('#toBottom');
+    if (!box || !btn) return;
+    const away = box.scrollHeight - box.scrollTop - box.clientHeight >= 140;
+    if (!away) newBelow = 0;
+    btn.hidden = !away;
+    btn.replaceChildren(ico('chevdown',16), document.createTextNode(newBelow ? '新着' : '最新へ'),
+      ...(newBelow ? [h('span',{class:'n'},String(Math.min(newBelow,99)))] : []));
+  };
+  $('#msgs')?.addEventListener('scroll', updateToBottom, {passive:true});
   const q = query(msgCol(r0), orderBy('ts','asc'), limitToLast(300));
   unsubMsgs = onSnapshot(q, snap => {
     if (cur !== id) return;
@@ -1382,12 +1400,14 @@ function subscribeMessages(id){
         const el = msgEl(mid, m); els.set(mid, el);
         box.insertBefore(el, box.children[ch.newIndex] || null);
         if (ch.type === 'added' && m.author === me.uid) mineAdded = true;
+        if (!first && ch.type === 'added' && m.author !== me.uid && !nearBottom) newBelow++;
       }
       if (m.type !== 'system' && m.author !== me.uid && !(m.readBy||[]).includes(me.uid)) pendingRead.add(mid);
     });
     const empty = $('#chatEmpty'); if (empty) empty.hidden = box.children.length > 0;
     if (first || nearBottom || mineAdded) box.scrollTop = box.scrollHeight;
     first = false;
+    requestAnimationFrame(updateToBottom);
     readMap[id] = Date.now(); saveRead();
     flushRead();
   }, e => { console.error('msgs', e); toast('メッセージを読み込めません'); });
@@ -1445,6 +1465,7 @@ function msgEl(id, m){
       mine && !m.stamp && !m.hasImage && !isPoll && !m.game ? act('edit','編集',()=>editMsg(id,m)) : null,
       r && !isDm(r) ? act('pin', r.pinnedMsgId===id ? 'ピン解除' : 'ピン留め',()=>togglePin(id,m)) : null,
       Object.values(m.reactions||{}).some(l => l && l.length) ? act('users','リアクションした人',()=>reactorsModal(m)) : null,
+      !m.deleted && !m.hasImage && !isPoll && !m.game && m.text ? act('copy','コピー',()=>copy(m.text,'メッセージをコピーしました')) : null,
       !m.deleted && !m.hasImage && !isPoll && !m.game && m.text ? act('send','転送',()=>forwardMsg(m)) : null,
       !mine && r ? act('x','通報',()=>reportMsg(r,id,m)) : null,
       mine ? act('trash','削除',()=>deleteMsg(id),'del') : null);

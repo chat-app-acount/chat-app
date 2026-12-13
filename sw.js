@@ -27,7 +27,7 @@ messaging.onBackgroundMessage(payload => {
 });
 
 // v4: 古いキャッシュを必ず消し、ページは常にネットワーク優先で取得する
-const CACHE = 'chatspace-v6';
+const CACHE = 'chatspace-v7';
 const SHELL = ['/chat-app/', '/chat-app/index.html', '/chat-app/manifest.json', '/chat-app/icon-192.png', '/chat-app/icon-512.png'];
 
 self.addEventListener('install', e => {
